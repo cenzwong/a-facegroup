@@ -26,6 +26,10 @@ public struct DiscoveryResult {
 }
 public func discover(_ root: URL) throws -> DiscoveryResult {
     let fm = FileManager.default; var directory: ObjCBool = false
+    var rootInfo = stat()
+    let rootPath = root.standardizedFileURL.path
+    guard lstat(rootPath, &rootInfo) == 0 else { throw Failure("Cannot inspect scan path: \(rootPath)") }
+    guard (rootInfo.st_mode & S_IFMT) != S_IFLNK else { throw Failure("Scan path is a symbolic link: \(rootPath)") }
     guard fm.fileExists(atPath: root.path, isDirectory: &directory), directory.boolValue else { throw Failure("Scan path is not a directory: \(root.path)") }
     var urls: [URL] = []; var errors: [String] = []
     guard let enumerator = fm.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey], options: [], errorHandler: { url, error in errors.append("\(url.path): \(error.localizedDescription)"); return true }) else { throw Failure("Cannot enumerate \(root.path)") }
