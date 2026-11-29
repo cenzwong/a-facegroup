@@ -29,7 +29,7 @@ public final class FaceService {
     }
     public func scan(_ root: URL, force: Bool) async throws -> ScanResult {
         try Task.checkCancellation()
-        let root = canonical(root); let discovery = try discover(root); var result = ScanResult()
+        let discovery = try discover(root); let root = canonical(root); var result = ScanResult()
         result.failures = discovery.failures
         if !manifest.scanRoots.contains(root.path) { manifest.scanRoots.append(root.path); try manifest.save(manifestURL) }
         for url in discovery.urls {
@@ -113,6 +113,7 @@ public final class FaceService {
     public func identify(_ url: URL) async throws -> [Identification] {
         try await requireConsistentGallery()
         let path = canonical(url); _ = try metadata(path, id: "identify")
+        try await update()
         var results: [Identification] = []; var received = false
         let input = MediaIntelligenceImageAsset(id: .init(UUID().uuidString), kind: .url(path))
         for try await (_, faces) in try await analyzer.identifyFaces(in: [input]) { received = true; results += faces.map { Identification(entityID: $0.entityID?.rawValue, matched: $0.entityID != nil) } }
