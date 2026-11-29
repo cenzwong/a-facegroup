@@ -10,6 +10,18 @@ final class CoreTests: XCTestCase {
         try fm.createSymbolicLink(at: root.appendingPathComponent("cycle"), withDestinationURL: root)
         XCTAssertEqual(try discover(root).urls.map(\.lastPathComponent), ["a.JPG"])
     }
+    @MainActor func testScanRejectsSymbolicLinkRoot() async throws {
+        let root = try temporary(); let photos = root.appendingPathComponent("photos")
+        try FileManager.default.createDirectory(at: photos, withIntermediateDirectories: true)
+        let link = root.appendingPathComponent("linked-photos")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: photos)
+        XCTAssertThrowsError(try discover(link))
+        let library = root.appendingPathComponent("library")
+        let service = try FaceService(directory: library)
+        do { _ = try await service.scan(link, force: false); XCTFail("Expected symlink rejection") }
+        catch { XCTAssertTrue(error.localizedDescription.contains("symbolic link")) }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: library.appendingPathComponent("manifest.json").path))
+    }
     func testManifestRoundTrip() throws {
         let root = try temporary(); let path = root.appendingPathComponent("manifest.json"); var manifest = Manifest()
         manifest.assets = [Asset(id: "id", path: "/a", size: 12, modified: 3, faceCount: 1)]; try manifest.save(path)
